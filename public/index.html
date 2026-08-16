@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume Builder</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>📄</text></svg>">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">📄</span>
+    <span class="brand-name">Resume Builder</span>
+  </div>
+
+  <div class="topbar-actions">
+    <button type="button" id="btn-import" class="btn">Import resume</button>
+    <button type="button" id="btn-undo" class="btn btn-icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↺</button>
+    <button type="button" id="btn-redo" class="btn btn-icon" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↻</button>
+    <div class="menu">
+      <button type="button" id="btn-file" class="btn" aria-haspopup="true" aria-expanded="false">File ▾</button>
+      <div class="menu-list" id="menu-file" hidden>
+        <button type="button" data-action="sample">Load sample resume</button>
+        <button type="button" data-action="open-json">Open saved resume (.json)</button>
+        <button type="button" data-action="save-json">Save resume data (.json)</button>
+        <button type="button" data-action="reset">Start over</button>
+      </div>
+    </div>
+    <span class="topbar-divider"></span>
+    <button type="button" id="btn-pdf" class="btn btn-primary">Download PDF</button>
+    <button type="button" id="btn-docx" class="btn">Download DOCX</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="sidebar">
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab is-active" role="tab" data-tab="edit" aria-selected="true">Edit</button>
+      <button type="button" class="tab" role="tab" data-tab="ai" aria-selected="false">Ask Claude</button>
+      <button type="button" class="tab" role="tab" data-tab="design" aria-selected="false">Design</button>
+    </nav>
+
+    <div class="panel" id="panel-edit" role="tabpanel"></div>
+
+    <div class="panel" id="panel-ai" role="tabpanel" hidden>
+      <div class="ai-status" id="ai-status" hidden></div>
+
+      <label class="field">
+        <span class="field-label">What should change?</span>
+        <textarea id="ai-instruction" rows="4" placeholder="e.g. Cut this down to one page and lead every bullet with the result."></textarea>
+      </label>
+
+      <div class="chips" id="ai-presets">
+        <button type="button" class="chip" data-preset="Tighten the writing throughout. Cut filler words and redundant phrasing without losing any substance.">Tighten the writing</button>
+        <button type="button" class="chip" data-preset="Rewrite the bullet points so each one leads with the outcome or result rather than the task. Keep every existing number and fact.">Lead with results</button>
+        <button type="button" class="chip" data-preset="Cut this resume down so it fits on one page. Drop the weakest material rather than shortening every line.">Fit to one page</button>
+        <button type="button" class="chip" data-preset="Rewrite the summary so it reads as a confident, specific two-to-three sentence pitch based on the experience already in the resume.">Rewrite the summary</button>
+        <button type="button" class="chip" data-preset="Replace weak or generic verbs with precise, plain ones. Remove resume clichés like 'spearheaded', 'leveraged', 'utilized', and 'synergized'.">Fix weak verbs</button>
+        <button type="button" class="chip" data-preset="Proofread the whole resume. Fix spelling, grammar, punctuation, and make capitalization, tense, and date formatting consistent.">Proofread</button>
+      </div>
+
+      <details class="jd">
+        <summary>Tailor to a job posting <span class="jd-badge" id="jd-badge" hidden>added</span></summary>
+        <label class="field">
+          <span class="field-hint">Paste the job description. Claude will re-emphasise the experience you already have that matches it.</span>
+          <textarea id="ai-jd" rows="7" placeholder="Paste the full job posting here…"></textarea>
+        </label>
+        <button type="button" class="btn btn-subtle" id="btn-tailor">Tailor my resume to this posting</button>
+      </details>
+
+      <button type="button" class="btn btn-primary btn-block" id="btn-apply">Apply changes</button>
+
+      <div class="ai-result" id="ai-result" hidden></div>
+    </div>
+
+    <div class="panel" id="panel-design" role="tabpanel" hidden></div>
+  </aside>
+
+  <section class="preview-pane">
+    <div class="preview-toolbar">
+      <span class="preview-label" id="preview-label">Preview</span>
+      <div class="zoom">
+        <button type="button" class="btn btn-icon" id="zoom-out" aria-label="Zoom out">−</button>
+        <span id="zoom-value">100%</span>
+        <button type="button" class="btn btn-icon" id="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" class="btn btn-subtle" id="zoom-fit">Fit</button>
+      </div>
+    </div>
+    <div class="preview-scroll">
+      <iframe id="preview-frame" title="Resume preview"></iframe>
+    </div>
+  </section>
+</main>
+
+<!-- Import ------------------------------------------------------------- -->
+<dialog id="import-dialog" class="dialog">
+  <form method="dialog" class="dialog-inner">
+    <h2>Import your resume</h2>
+    <p class="dialog-sub" id="import-sub">Upload the resume you have now, or paste its text. Everything stays on this machine except the text sent to Claude for parsing.</p>
+
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose a file or drop one here">
+      <div class="dropzone-icon">⬆</div>
+      <div><strong>Drop a file here</strong> or click to choose</div>
+      <div class="dropzone-hint">PDF, DOCX, TXT or Markdown · up to 10MB</div>
+      <input type="file" id="file-input" accept=".pdf,.docx,.txt,.md,.markdown,application/pdf,text/plain" hidden>
+    </div>
+
+    <div class="or"><span>or paste the text</span></div>
+
+    <textarea id="import-text" rows="8" placeholder="Paste your resume here…"></textarea>
+
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="import-cancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="import-go">Import</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="busy" id="busy" hidden>
+  <div class="busy-card">
+    <div class="spinner"></div>
+    <div id="busy-text">Working…</div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toasts" aria-live="polite"></div>
+
+<input type="file" id="json-input" accept=".json,application/json" hidden>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>
